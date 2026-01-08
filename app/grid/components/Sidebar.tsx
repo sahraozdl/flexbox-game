@@ -1,11 +1,14 @@
 "use client";
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { GridState, Task } from "../data";
 import Link from "next/link";
+import ItemControls from "./ItemControls";
+import { ContainerControls } from "./ContainerControls";
+import { NestedGridControls } from "./NestedGridControls";
 
 interface SidebarProps {
   state: GridState;
-  updateState: (key: string, value: string) => void;
+  updateState: (key: string, value: string | boolean) => void;
   currentTaskData: Task;
   taskIndex: number;
   totalTasks: number;
@@ -22,207 +25,241 @@ export default function Sidebar({
   showGridLines,
   toggleGridLines,
 }: SidebarProps) {
-  
-  const selectClass = "w-full p-2 bg-slate-800 border border-slate-600 text-slate-200 rounded text-md focus:ring-2 focus:ring-blue-500 outline-none";
-  const labelClass = "text-md font-bold text-slate-400 block mb-1";
-  const descClass = "text-[14px] text-slate-400 mt-1";
+  // Determine initial active tab based on allowed controls
+  const getInitialTab = (): 1 | 2 | 3 => {
+    if (currentTaskData.allowedControls.includes("box1")) return 1;
+    if (currentTaskData.allowedControls.includes("box2")) return 2;
+    if (currentTaskData.allowedControls.includes("box3")) return 3;
+    return 1;
+  };
+
+  const [activeItemTab, setActiveItemTab] = useState<1 | 2 | 3>(getInitialTab);
+
+  // Update active tab when task changes
+  useEffect(() => {
+    const allowedBoxes: (1 | 2 | 3)[] = [];
+    if (currentTaskData.allowedControls.includes("box1")) allowedBoxes.push(1);
+    if (currentTaskData.allowedControls.includes("box2")) allowedBoxes.push(2);
+    if (currentTaskData.allowedControls.includes("box3")) allowedBoxes.push(3);
+
+    if (allowedBoxes.length > 0) {
+      // Reset to first allowed box when task changes
+      setActiveItemTab(allowedBoxes[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskIndex]); // Only run when task index changes
+
+  const selectClass =
+    "w-full p-2 bg-slate-800 border border-slate-600 text-slate-200 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all hover:border-slate-500 disabled:opacity-30 disabled:cursor-not-allowed";
+  const labelClass =
+    "text-xs font-bold text-slate-400 block mb-1 uppercase tracking-wide";
+  const descClass = "text-xs text-slate-500 mt-1 leading-tight";
+
+  // Helper function to calculate number of columns from gridCols or gridTemplate
+  const getColumnCount = (): number => {
+    if (state.isShorthandMode && state.gridTemplate) {
+      // Parse grid-template shorthand: "rows / columns"
+      const parts = state.gridTemplate.split("/");
+      if (parts.length === 2) {
+        const colsPart = parts[1].trim();
+        // Handle repeat() function
+        const repeatMatch = colsPart.match(/repeat\((\d+)/);
+        if (repeatMatch) {
+          return parseInt(repeatMatch[1]);
+        }
+        // Handle space-separated values
+        const cols = colsPart.split(/\s+/).filter((s) => s.length > 0);
+        return cols.length;
+      }
+      return 0;
+    }
+
+    if (!state.gridCols || state.gridCols === "") return 0;
+
+    // Handle repeat() function
+    const repeatMatch = state.gridCols.match(/repeat\((\d+)/);
+    if (repeatMatch) {
+      return parseInt(repeatMatch[1]);
+    }
+
+    // Handle space-separated values (e.g., "1fr 1fr 1fr")
+    const parts = state.gridCols.trim().split(/\s+/);
+    return parts.length;
+  };
+
+  // Helper function to calculate number of rows from gridRows or gridTemplate
+  const getRowCount = (): number => {
+    if (state.isShorthandMode && state.gridTemplate) {
+      // Parse grid-template shorthand: "rows / columns"
+      const parts = state.gridTemplate.split("/");
+      if (parts.length === 2) {
+        const rowsPart = parts[0].trim();
+        // Handle repeat() function
+        const repeatMatch = rowsPart.match(/repeat\((\d+)/);
+        if (repeatMatch) {
+          return parseInt(repeatMatch[1]);
+        }
+        // Handle space-separated values
+        const rows = rowsPart.split(/\s+/).filter((s) => s.length > 0);
+        return rows.length;
+      }
+      return 0;
+    }
+
+    if (!state.gridRows || state.gridRows === "" || state.gridRows === "auto")
+      return 0;
+
+    // Handle repeat() function
+    const repeatMatch = state.gridRows.match(/repeat\((\d+)/);
+    if (repeatMatch) {
+      return parseInt(repeatMatch[1]);
+    }
+
+    // Handle space-separated values
+    const parts = state.gridRows.trim().split(/\s+/);
+    return parts.length;
+  };
+
+  const colCount = getColumnCount();
+  const rowCount = getRowCount();
 
   return (
-    <div className="lg:col-span-3 bg-slate-900 p-5 rounded-xl border border-slate-700 h-fit lg:sticky lg:top-4 shadow-xl z-20 flex flex-col gap-6">
-      
+    <div className="lg:col-span-3 bg-slate-900 p-4 rounded-xl border border-slate-700 h-fit lg:sticky lg:top-4 shadow-xl z-20 flex flex-col gap-5 overflow-y-auto max-h-[90vh]">
       {/* Üst Menü */}
-      <div className="flex justify-between items-center">
-        <Link href="/" className="text-slate-400 text-md font-bold hover:text-blue-400 transition-colors uppercase tracking-wider">
-          ← Menü
+      <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+        <Link
+          href="/"
+          className="text-slate-400 text-sm font-bold hover:text-blue-400 transition-colors uppercase tracking-wider flex items-center gap-1"
+        >
+          <span>←</span> Menü
         </Link>
         <button
           onClick={toggleGridLines}
-          className={`text-[14px] px-2 py-1 rounded border transition-colors font-bold ${
-            showGridLines ? "bg-blue-900/30 border-blue-500 text-blue-400" : "bg-slate-800 border-slate-600 text-slate-500"
+          className={`text-xs px-3 py-1 rounded-full border transition-all font-bold tracking-wide ${
+            showGridLines
+              ? "bg-blue-900/40 border-blue-500/50 text-blue-300"
+              : "bg-slate-800 border-slate-600 text-slate-500 hover:text-slate-300"
           }`}
         >
-          {showGridLines ? "Rehberi Gizle" : "Rehberi Aç"}
+          {showGridLines ? "Rehber Açık" : "Rehber Kapalı"}
         </button>
       </div>
 
       {/* İlerleme */}
       <div>
-        <h2 className="text-xl font-bold text-slate-100">Grid Ayarları</h2>
-        <div className="flex items-center gap-2 mt-2">
-          <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-            <div
-              className="h-full bg-blue-500 transition-all duration-500"
-              style={{ width: `${((taskIndex + 1) / totalTasks) * 100}%` }}
-            ></div>
-          </div>
-          <span className="text-xs font-mono text-slate-400 whitespace-nowrap">
+        <div className="flex justify-between items-end mb-1">
+          <h2 className="text-base font-bold text-slate-100">Kontrol Paneli</h2>
+          <span className="text-xs font-mono text-blue-400 bg-blue-900/20 px-2 py-0.5 rounded">
             {taskIndex + 1} / {totalTasks}
           </span>
+        </div>
+        <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-linear-to-r from-blue-600 to-indigo-500 transition-all duration-500 ease-out"
+            style={{ width: `${((taskIndex + 1) / totalTasks) * 100}%` }}
+          ></div>
         </div>
       </div>
 
       {/* --- CONTAINER AYARLARI --- */}
       {currentTaskData.allowedControls.includes("container") && (
-        <div className="space-y-4 border-b border-slate-700 pb-4 animate-fade-in">
-          <h3 className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Container (Kapsayıcı)</h3>
-          
-          <div>
-            <label className={labelClass}>grid-template-columns</label>
-            <select
-              className={selectClass}
-              value={state.gridCols}
-              onChange={(e) => updateState("gridCols", e.target.value)}
-            >
-              <option value="1fr">1fr (Tek Sütun)</option>
-              <option value="1fr 1fr">1fr 1fr (2 Eşit Sütun)</option>
-              <option value="200px 1fr">200px 1fr (Sabit Sidebar)</option>
-              <option value="1fr 3fr">1fr 3fr (1&apos;e 3 Oran)</option>
-              <option value="1fr 1fr 1fr">1fr 1fr 1fr (3 Eşit Sütun)</option>
-              <option value="repeat(4, 1fr)">repeat(4, 1fr) (4 Sütun)</option>
-              <option value="repeat(auto-fill, minmax(200px, 1fr))">minmax(200px, 1fr) (Responsive)</option>
-            </select>
-            <p className={descClass}>Sütunların sayısını ve genişliğini belirler.</p>
-          </div>
+        <ContainerControls
+          state={state}
+          updateState={updateState}
+          taskIndex={taskIndex}
+          selectClass={selectClass}
+          labelClass={labelClass}
+          descClass={descClass}
+        />
+      )}
 
-          <div>
-            <label className={labelClass}>gap: {state.gap}</label>
-            <input
-              type="range"
-              min="0"
-              max="50"
-              className="w-full accent-blue-500 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer"
-              value={parseInt(state.gap)}
-              onChange={(e) => updateState("gap", `${e.target.value}px`)}
-            />
-            <p className={descClass}>Kutular arasındaki boşluğu ayarlar.</p>
-          </div>
+      {/* --- ITEM KONTROLLERİ (TABS) --- */}
+      {(currentTaskData.allowedControls.includes("box1") ||
+        currentTaskData.allowedControls.includes("box2") ||
+        currentTaskData.allowedControls.includes("box3")) && (
+        <div className="space-y-3 animate-slide-in border-t border-slate-800 pt-4">
+          {/* Determine which boxes are allowed */}
+          {(() => {
+            const allowedBoxes: (1 | 2 | 3)[] = [];
+            if (currentTaskData.allowedControls.includes("box1"))
+              allowedBoxes.push(1);
+            if (currentTaskData.allowedControls.includes("box2"))
+              allowedBoxes.push(2);
+            if (currentTaskData.allowedControls.includes("box3"))
+              allowedBoxes.push(3);
+
+            const boxColors = {
+              1: { bg: "bg-pink-500", text: "text-pink-500", label: "Pembe" },
+              2: {
+                bg: "bg-orange-500",
+                text: "text-orange-500",
+                label: "Turuncu",
+              },
+              3: {
+                bg: "bg-emerald-500",
+                text: "text-emerald-500",
+                label: "Yeşil",
+              },
+            };
+
+            return (
+              <>
+                {/* Tabs */}
+                <div className="flex gap-2 border-b border-slate-700">
+                  {allowedBoxes.map((boxNum) => {
+                    const color = boxColors[boxNum];
+                    return (
+                      <button
+                        key={boxNum}
+                        onClick={() => setActiveItemTab(boxNum)}
+                        className={`px-4 py-2 text-xs font-bold uppercase tracking-widest transition-all border-b-2 ${
+                          activeItemTab === boxNum
+                            ? `${color.text} ${
+                                color.bg === "bg-pink-500"
+                                  ? "border-b-pink-500"
+                                  : color.bg === "bg-orange-500"
+                                    ? "border-b-orange-500"
+                                    : "border-b-emerald-500"
+                              }`
+                            : "text-slate-500 hover:text-slate-300 border-b-transparent"
+                        }`}
+                      >
+                        {boxNum}. Öğe ({color.label})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Active Tab Content */}
+                {allowedBoxes.includes(activeItemTab) && (
+                  <ItemControls
+                    boxNumber={activeItemTab}
+                    state={state}
+                    updateState={updateState}
+                    colCount={colCount}
+                    rowCount={rowCount}
+                    labelClass={labelClass}
+                    selectClass={selectClass}
+                    descClass={descClass}
+                    taskIndex={taskIndex}
+                  />
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
 
-      {/* --- NESTED GRID AYARLARI (Task 15-16) --- */}
+      {/* --- NESTED GRID CONTROLS (İç İçe Grid) --- */}
       {currentTaskData.allowedControls.includes("innerLayout") && (
-        <div className="space-y-4 border-b border-slate-700 pb-4 animate-slide-in">
-          <div className="bg-amber-900/20 p-3 rounded border border-amber-500/30">
-            <h3 className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Kart İçi Düzen</h3>
-            
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className={labelClass}>Kart Sütunları (Inner Columns)</label>
-                <select 
-                    className={selectClass}
-                    value={state.innerGridCols}
-                    onChange={(e) => updateState("innerGridCols", e.target.value)}
-                >
-                    <option value="1fr">1fr (Alt Alta)</option>
-                    <option value="1fr 3fr">1fr 3fr (Sol İkon, Sağ Metin)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className={labelClass}>Metin Satırları (Inner Rows)</label>
-                <select 
-                    className={selectClass}
-                    value={state.innerTextRows}
-                    onChange={(e) => updateState("innerTextRows", e.target.value)}
-                >
-                    <option value="1fr">auto (Otomatik)</option>
-                    <option value="1fr 2fr">1fr 2fr (Başlık az, Açıklama çok)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- BOX 1 --- */}
-      {currentTaskData.allowedControls.includes("box1") && (
-        <div className="space-y-2 border-b border-slate-700 pb-4 animate-slide-in">
-           <h3 className="text-[10px] font-black text-pink-500 uppercase tracking-widest flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-pink-500"></span> 1. Öğe
-           </h3>
-           <div className="grid grid-cols-2 gap-2">
-            <div>
-                <label className={labelClass}>Column</label>
-                <select className={selectClass} value={state.box1Col} onChange={(e) => updateState("box1Col", e.target.value)}>
-                    <option value="auto">auto</option>
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                </select>
-            </div>
-            <div>
-                <label className={labelClass}>Row</label>
-                <select className={selectClass} value={state.box1Row} onChange={(e) => updateState("box1Row", e.target.value)}>
-                    <option value="auto">auto</option>
-                    <option value="1">1</option>
-                    <option value="span 2">span 2</option>
-                </select>
-            </div>
-            <div className="col-span-2">
-                <label className={labelClass}>Column Span (Yayılma)</label>
-                <select className={selectClass} value={state.box1Span} onChange={(e) => updateState("box1Span", e.target.value)}>
-                    <option value="auto">auto</option>
-                    <option value="span 2">span 2 (2 birim)</option>
-                    <option value="1 / -1">1 / -1 (Tam Satır)</option>
-                </select>
-            </div>
-           </div>
-        </div>
-      )}
-
-      {/* --- BOX 2 --- */}
-      {currentTaskData.allowedControls.includes("box2") && (
-        <div className="space-y-2 border-b border-slate-700 pb-4 animate-slide-in">
-           <h3 className="text-[10px] font-black text-orange-500 uppercase tracking-widest flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-orange-500"></span> 2. Öğe
-           </h3>
-           <div className="grid grid-cols-2 gap-2">
-             <div>
-                <label className={labelClass}>Column Start</label>
-                <select className={selectClass} value={state.box2Col} onChange={(e) => updateState("box2Col", e.target.value)}>
-                    <option value="auto">auto</option>
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                </select>
-             </div>
-             <div>
-                <label className={labelClass}>Row Start</label>
-                <select className={selectClass} value={state.box2Row} onChange={(e) => updateState("box2Row", e.target.value)}>
-                    <option value="auto">auto</option>
-                    <option value="1">1</option>
-                    <option value="span 2">span 2</option>
-                </select>
-             </div>
-           </div>
-        </div>
-      )}
-
-      {/* --- BOX 3 --- */}
-      {currentTaskData.allowedControls.includes("box3") && (
-        <div className="space-y-2 animate-slide-in">
-           <h3 className="text-[10px] font-black text-emerald-500 uppercase tracking-widest flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span> 3. Öğe
-           </h3>
-           <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className={labelClass}>Col Start</label>
-              <select className={selectClass} value={state.box3Col} onChange={(e) => updateState("box3Col", e.target.value)}>
-                <option value="auto">auto</option>
-                <option value="1">1</option>
-                <option value="span 2">span 2 (Hata payı)</option>
-                <option value="1 / -1">1 / -1</option>
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>Row Start</label>
-              <select className={selectClass} value={state.box3Row} onChange={(e) => updateState("box3Row", e.target.value)}>
-                <option value="auto">auto</option>
-                <option value="1">1</option>
-              </select>
-            </div>
-           </div>
-        </div>
+        <NestedGridControls
+          state={state}
+          updateState={updateState}
+          taskIndex={taskIndex}
+          selectClass={selectClass}
+          labelClass={labelClass}
+          descClass={descClass}
+        />
       )}
     </div>
   );
