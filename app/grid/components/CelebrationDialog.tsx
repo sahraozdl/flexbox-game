@@ -63,3 +63,4 @@ export function CelebrationDialog({ isOpen, onClose }: CelebrationDialogProps) {
     </div>
   );
 }
+

@@ -49,7 +49,7 @@ export const flexTasks: Task[] = [
   {
     id: 3,
     text: "3. Görev: Tersten Sıralama",
-    desc: "Kutuları sağ alt köşeye, tersten sıralı şekilde (3, 2, 1) yaslamanı istiyorum.",
+    desc: "Kutuları sağ kenara, tersten sıralı şekilde (3, 2, 1) yaslamanı istiyorum.",
     check: (s) => s.flexDirection === "row-reverse",
     hint: "'row-reverse' seçeneğini dene. Bu hem sıralamayı ters çevirir hem de başlangıç noktasını sağa alır.",
     allowedControls: ["container-direction"],
@@ -62,7 +62,7 @@ export const flexTasks: Task[] = [
     text: "4. Görev: Dikeyde Ortalama (Cross Axis)",
     desc: "Kutular yatayda dizili (row). Onları dikey eksende (Cross Axis) tam ortaya getir.",
     check: (s) => s.alignItems === "center",
-    hint: "'align-items' özelliğini 'center' yap. Bu özellik her zaman çapraz ekseni kontrol eder.",
+    hint: "'align-items' her zaman cross axis’i kontrol eder. Cross axis ise flex-direction’a göre değişir.",
     allowedControls: ["container-cross"],
     itemCount: 3,
   },
@@ -103,7 +103,7 @@ export const flexTasks: Task[] = [
     text: "8. Görev: Sığmayanları Aşağı At (Wrap)",
     desc: "Ekranda çok fazla kutu var ve sıkışıyorlar. Onların alt satıra geçmesine izin ver.",
     check: (s) => s.flexWrap === "wrap",
-    hint: "'flex-wrap' özelliğini 'wrap' yap.",
+    hint: "'flex-wrap' özelliğini 'wrap' yap. (Satır geçişini denemek için gap'i artır.)",
     allowedControls: ["container-wrap"],
     itemCount: 7, // Sığmayacak kadar çok
   },
